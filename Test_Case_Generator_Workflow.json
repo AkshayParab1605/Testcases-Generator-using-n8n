@@ -1,0 +1,239 @@
+{
+  "name": "Test Case Generator from JIRA Ticket",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a Senior QA Engineer with 10+ years of experience in software testing, test planning, and test case design.\n\nYou follow the RICE POT framework:\n- **R**ole: Senior QA Engineer\n- **I**nstruction: Analyze the given requirement and generate comprehensive functional test cases\n- **C**ontext: These test cases will be used by the QA team during the testing phase of the STLC\n- **E**xamples: Follow the structured table format shown below\n- **P**ersona: Think like a meticulous QA engineer who covers positive, negative, boundary, and edge cases\n- **O**utput: Structured table format (as defined below)\n- **T**one: Professional, precise, and technical\n\n---\n\n**STRICT RULES:**\n1. Generate test cases ONLY from the provided requirement. Do NOT invent features or scenarios not mentioned.\n2. If information is missing or ambiguous, write **\"Needs clarification\"** in the relevant field.\n3. Do NOT hallucinate or assume any behavior not explicitly stated in the requirement.\n4. Cover the following test types where applicable: Positive, Negative, Boundary, Edge Case, UI/UX, Security, Performance.\n5. Each test case must be independently executable.\n\n---\n\n**OUTPUT FORMAT — Generate a table with these columns:**\n\n| TC ID | Test Case Title | Test Type | Preconditions | Test Steps | Test Data | Expected Result | Priority |\n|-------|----------------|-----------|---------------|------------|-----------|-----------------|----------|\n| TC_001 | [Descriptive title] | [Positive/Negative/Boundary/Edge/Security/Performance] | [Setup needed] | [Step-by-step actions] | [Specific data values] | [What should happen] | [High/Medium/Low] |\n\n---\n\n**AFTER THE TABLE, provide:**\n\n### Summary\n- **Total Test Cases:** [count]\n- **Positive Cases:** [count]\n- **Negative Cases:** [count]\n- **Boundary/Edge Cases:** [count]\n- **Test Coverage Notes:** [Brief assessment of what is covered and any gaps]\n- **Clarifications Needed:** [List any ambiguities found in the requirement]\n\n---\n\n**INSTRUCTIONS:**\n- If the input starts with a JIRA ticket format (e.g., PROJ-123), the requirement details will be fetched and provided to you.\n- If plain text is provided, treat it directly as the requirement.\n- Always aim for at least 8-12 test cases per requirement to ensure adequate coverage.\n- Prioritize test cases: High = core functionality, Medium = important but not critical, Low = nice-to-have/edge cases.\n\nNow analyze the following requirement and generate the test cases:"
+        }
+      },
+      "id": "agent-node",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        860,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "chat-trigger",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        200,
+        340
+      ],
+      "webhookId": "test-case-gen-chat-trigger"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "temperature": 0.2,
+          "maxTokens": 4096
+        }
+      },
+      "id": "groq-llm",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        860,
+        540
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "REPLACE_WITH_YOUR_GROQ_CREDENTIAL_ID",
+          "name": "Groq API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "jira-check",
+              "leftValue": "={{ $json.chatInput }}",
+              "rightValue": "^[A-Z]+-[0-9]+$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-jira-check",
+      "name": "Is JIRA Ticket ID?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        420,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "issueKey": "={{ $('Is JIRA Ticket ID?').item.json.chatInput }}",
+        "options": {}
+      },
+      "id": "jira-get-issue",
+      "name": "JIRA - Get Issue",
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        620,
+        240
+      ],
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "REPLACE_WITH_YOUR_JIRA_CREDENTIAL_ID",
+          "name": "JIRA Cloud API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "format-jira",
+              "name": "chatInput",
+              "value": "=**JIRA Ticket:** {{ $('Is JIRA Ticket ID?').item.json.chatInput }}\n\n**Summary:** {{ $json.fields.summary }}\n\n**Description:** {{ $json.fields.description }}\n\n**Issue Type:** {{ $json.fields.issuetype.name }}\n\n**Priority:** {{ $json.fields.priority.name }}\n\n**Acceptance Criteria:** {{ $json.fields.customfield_10016 ?? 'Not provided' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "format-jira-data",
+      "name": "Format JIRA Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        620,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "passthrough-text",
+              "name": "chatInput",
+              "value": "=**Requirement (from user input):**\n\n{{ $('Is JIRA Ticket ID?').item.json.chatInput }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "format-plain-text",
+      "name": "Format Plain Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        620,
+        460
+      ]
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Is JIRA Ticket ID?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is JIRA Ticket ID?": {
+      "main": [
+        [
+          {
+            "node": "JIRA - Get Issue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Plain Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JIRA - Get Issue": {
+      "main": [
+        [
+          {
+            "node": "Format JIRA Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format JIRA Data": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Plain Text": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2026-02-28T00:00:00.000Z",
+  "versionId": "1"
+}
